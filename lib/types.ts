@@ -33,7 +33,7 @@ export interface Profile {
 }
 
 export interface MealTime {
-  id: 'breakfast' | 'lunch' | 'dinner'
+  id: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   label: string
   subtitle: string
 }

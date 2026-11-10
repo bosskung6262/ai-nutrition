@@ -118,6 +118,8 @@ export function PlaylistBuilder({ profile, savedMeals, onCreated, onClose }: Pla
       const res = await fetch('/api/playlists/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // Send the signed session cookie so the server can attribute the playlist.
+        credentials: 'same-origin',
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim() || undefined,

@@ -204,7 +204,7 @@ export type StoredMeal = {
   id: string
   savedAt: string
   date: string
-  mealTime: 'breakfast' | 'lunch' | 'dinner'
+  mealTime: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   recipe: StoredRecipe
 }
 
@@ -502,10 +502,30 @@ export async function getPublicMealPlan(
   return data ? rowToMealPlan(data as MealPlanRow, origin) : null
 }
 
-/* ── meal playlists (share codes stored as the row id) ────────────── */
+/* ── meal_playlists (share codes; separate table from meal_plans) ──── */
 
-// No `share_code` column exists, and no migration is needed: the code IS the
-// `meal_plans.id` (a text primary key), so a share link is directly queryable.
+/** Shape of the JSON stored in `meal_playlists.playlist_data`. */
+type PlaylistData = {
+  description?: string
+  tags?: string[]
+  meals: MealPlanItem[]
+  schedule?: MealPlanSchedule
+  shoppingList?: ShoppingItem[]
+  /** Content hash — lets an identical plan reuse its existing share code. */
+  hash?: string
+}
+
+/** Row shape of the `meal_playlists` table (see .traerules schema). */
+type PlaylistRow = {
+  id: string
+  share_code: string
+  created_by_email: string
+  title: string
+  duration_days: number
+  playlist_data: PlaylistData | null
+  created_at: string
+}
+
 const SHARE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 /** `NUTRI-{days}D-XXXXXX`, e.g. `NUTRI-3D-7WKQ2M`. */
@@ -523,17 +543,17 @@ export function playlistShareUrl(code: string, origin: string): string {
   return new URL(`/dashboard?code=${encodeURIComponent(code)}`, origin).toString()
 }
 
-function rowToPlaylist(row: MealPlanRow, origin: string): PlaylistPayload {
+function rowToPlaylist(row: PlaylistRow, origin: string): PlaylistPayload {
   return {
-    code: row.id,
+    code: row.share_code,
     title: row.title,
-    description: row.description ?? undefined,
-    tags: row.plan_data?.tags ?? [],
-    days: row.plan_data?.days ?? 0,
-    schedule: row.plan_data?.schedule,
-    shoppingList: row.plan_data?.shoppingList,
-    meals: row.plan_data?.meals ?? [],
-    shareUrl: playlistShareUrl(row.id, origin),
+    description: row.playlist_data?.description,
+    tags: row.playlist_data?.tags ?? [],
+    days: row.duration_days,
+    schedule: row.playlist_data?.schedule,
+    shoppingList: row.playlist_data?.shoppingList,
+    meals: row.playlist_data?.meals ?? [],
+    shareUrl: playlistShareUrl(row.share_code, origin),
     createdAt: row.created_at,
   }
 }
@@ -574,15 +594,18 @@ async function playlistHash(days: number, meals: MealPlanItem[]): Promise<string
 async function findPlaylistByHash(
   userEmail: string,
   hash: string,
-): Promise<MealPlanRow | null> {
+): Promise<PlaylistRow | null> {
   const db = getDb()
-  const { data, error } = await db.from('meal_plans').select('*').eq('user_email', userEmail)
+  const { data, error } = await db
+    .from('meal_playlists')
+    .select('*')
+    .eq('created_by_email', userEmail)
   if (error) throw error
-  return ((data ?? []) as MealPlanRow[]).find((row) => row.plan_data?.hash === hash) ?? null
+  return ((data ?? []) as PlaylistRow[]).find((row) => row.playlist_data?.hash === hash) ?? null
 }
 
 /**
- * Insert a playlist whose `id` is the share code; retries on code collision.
+ * Insert a playlist into `meal_playlists`; `share_code` is the human-facing key.
  * Reuses an existing code when the caller already has an identical plan.
  */
 export async function createPlaylist(
@@ -601,59 +624,59 @@ export async function createPlaylist(
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = newShareCode(input.days)
     const { data, error } = await db
-      .from('meal_plans')
+      .from('meal_playlists')
       .insert({
-        id: code,
-        user_email: userEmail,
+        id: crypto.randomUUID(),
+        share_code: code,
+        created_by_email: userEmail,
         title: input.title,
-        description: input.description ?? null,
-        plan_data: {
-          days: input.days,
-          meals: input.meals,
+        duration_days: input.days,
+        playlist_data: {
+          description: input.description,
           tags: input.tags,
+          meals: input.meals,
           schedule: input.schedule,
           shoppingList: aggregateIngredients(input.meals),
           hash,
         },
-        is_public: true,
         created_at: new Date().toISOString(),
       })
       .select('*')
       .single()
-    if (!error) return { playlist: rowToPlaylist(data as MealPlanRow, origin), reused: false }
-    // 23505 = unique_violation on the primary key → regenerate the code.
+    if (!error) return { playlist: rowToPlaylist(data as PlaylistRow, origin), reused: false }
+    console.error('Supabase Insert Error:', error)
+    // 23505 = unique_violation (share_code taken) → regenerate the code.
     if (error.code !== '23505') throw error
   }
   throw new Error('ไม่สามารถสร้างโค้ดเฉพาะได้ กรุณาลองใหม่อีกครั้ง')
 }
 
-/** Public read by share code — non-public (missing) playlists return null. */
+/** Public read by share code — anyone holding the code can preview the playlist. */
 export async function getPlaylistByCode(
   code: string,
   origin: string,
 ): Promise<PlaylistPayload | null> {
   const db = getDb()
   const { data, error } = await db
-    .from('meal_plans')
+    .from('meal_playlists')
     .select('*')
-    .eq('id', code)
-    .eq('is_public', true)
+    .eq('share_code', code)
     .maybeSingle()
   if (error) throw error
-  return data ? rowToPlaylist(data as MealPlanRow, origin) : null
+  return data ? rowToPlaylist(data as PlaylistRow, origin) : null
 }
 
 /**
- * Delete one of the caller's own playlists, scoped by `user_email` so a code
- * from someone else can never be removed. Returns false when nothing matched.
+ * Delete one of the caller's own playlists, scoped by `created_by_email` so a
+ * code from someone else can never be removed. Returns false when nothing matched.
  */
 export async function deletePlaylist(userEmail: string, code: string): Promise<boolean> {
   const db = getDb()
   const { data, error } = await db
-    .from('meal_plans')
+    .from('meal_playlists')
     .delete()
-    .eq('id', code)
-    .eq('user_email', userEmail)
+    .eq('share_code', code)
+    .eq('created_by_email', userEmail)
     .select('id')
   if (error) throw error
   return (data ?? []).length > 0
@@ -688,13 +711,11 @@ export async function listPlaylists(
 ): Promise<PlaylistPayload[]> {
   const db = getDb()
   const { data, error } = await db
-    .from('meal_plans')
+    .from('meal_playlists')
     .select('*')
-    .eq('user_email', userEmail)
+    .eq('created_by_email', userEmail)
     .order('created_at', { ascending: false })
     .limit(MEAL_PLANS_MAX_PER_USER)
   if (error) throw error
-  return ((data ?? []) as MealPlanRow[])
-    .filter((row) => row.plan_data)
-    .map((row) => rowToPlaylist(row, origin))
+  return ((data ?? []) as PlaylistRow[]).map((row) => rowToPlaylist(row, origin))
 }

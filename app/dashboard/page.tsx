@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import {
   Activity,
   Award,
+  Camera,
   Check,
   Clock,
   Copy,
@@ -24,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useAuth } from '@/components/AuthProvider'
+import { FoodScannerModal } from '@/components/FoodScannerModal'
 import { ImportPlaylistModal } from '@/components/ImportPlaylistModal'
 import { PlaylistBuilder } from '@/components/PlaylistBuilder'
 import { PlaylistDetailModal } from '@/components/PlaylistDetailModal'
@@ -55,6 +57,7 @@ const MEAL_TIME_MAP: Record<string, string> = {
   breakfast: 'มื้อเช้า',
   lunch: 'มื้อกลางวัน',
   dinner: 'มื้อเย็น',
+  snack: 'ของว่าง',
 }
 
 const FOCUS_RING =
@@ -128,6 +131,7 @@ export default function DashboardPage() {
   const [isPlaylistBuilderOpen, setIsPlaylistBuilderOpen] = useState(false)
   const [deletingCode, setDeletingCode] = useState<string | null>(null)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [isScannerOpen, setIsScannerOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const fetchSaved = useCallback(async () => {
@@ -472,6 +476,14 @@ export default function DashboardPage() {
               >
                 <Plus className="h-4 w-4" />
                 สร้างเมนูอาหารใหม่
+              </button>
+
+              <button
+                className={`btn-secondary mt-2.5 w-full ${FOCUS_RING}`}
+                onClick={() => setIsScannerOpen(true)}
+              >
+                <Camera className="h-4 w-4" />
+                สแกนอาหารจากรูปภาพ
               </button>
 
               {remaining <= 0 && (
@@ -880,6 +892,17 @@ export default function DashboardPage() {
           defaultTitle={shareCodeSeed.title}
           onCreated={() => void fetchPlaylists()}
           onClose={() => setShareCodeSeed(null)}
+        />
+      )}
+
+      {isScannerOpen && (
+        <FoodScannerModal
+          onSaved={(scanned) => {
+            void fetchSaved()
+            setToast(`บันทึก "${scanned.foodName}" เข้าเมนูของฉันแล้ว`)
+            setTimeout(() => setToast(null), 3200)
+          }}
+          onClose={() => setIsScannerOpen(false)}
         />
       )}
     </div>

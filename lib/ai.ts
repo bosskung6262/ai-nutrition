@@ -32,6 +32,8 @@ type GenerateArgs<T extends z.ZodType> = {
   system: string;
   prompt: string;
   schema: T;
+  /** Optional inline image (base64) — switches the call to a multimodal message. */
+  image?: { mediaType: string; base64: string };
 };
 
 /**
@@ -43,15 +45,35 @@ export async function generateObjectWithFallback<T extends z.ZodType>({
   system,
   prompt,
   schema,
+  image,
 }: GenerateArgs<T>): Promise<{ object: z.infer<T>; model: string }> {
   let lastError: unknown = null;
+
+  // A base64 image goes through `messages`; plain text stays on `prompt`.
+  const promptField = image
+    ? {
+        messages: [
+          {
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text: prompt },
+              {
+                type: "file" as const,
+                mediaType: image.mediaType,
+                data: { type: "data" as const, data: image.base64 },
+              },
+            ],
+          },
+        ],
+      }
+    : { prompt };
 
   for (const modelName of candidateModels()) {
     try {
       const { object } = await generateObject({
         model: google(modelName),
         instructions: system,
-        prompt,
+        ...promptField,
         schema,
       });
       return { object: object as z.infer<T>, model: modelName };

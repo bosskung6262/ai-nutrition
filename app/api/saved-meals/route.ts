@@ -22,7 +22,9 @@ const recipeSchema: z.ZodType<StoredRecipe> = z.object({
   label: z.string(),
   tone: z.enum(['gold', 'sage', 'ochre']),
   title: z.string().min(1),
-  time: z.string().min(1),
+  // Scanned meals have no prep time; `rowToMeal` and the dashboard both treat
+  // an empty `time` as valid, so it must not require >=1 characters here.
+  time: z.string(),
   kcal: z.number().positive(),
   macros: z.tuple([z.string(), z.string(), z.string()]),
   ingredients: z.array(z.string()),
@@ -32,7 +34,7 @@ const recipeSchema: z.ZodType<StoredRecipe> = z.object({
 })
 
 const saveRequestSchema = z.object({
-  mealTime: z.enum(['breakfast', 'lunch', 'dinner']),
+  mealTime: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   recipe: recipeSchema,
 })
 
