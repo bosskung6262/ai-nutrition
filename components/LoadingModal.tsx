@@ -1,40 +1,50 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ChefHat, Sparkles, Clock, CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, ChefHat, ChevronDown, Clock, Sparkles } from 'lucide-react'
 
 interface LoadingModalProps {
+  /** Overall completion 0–100, driven by the global generation context. */
+  progress: number
+  /** Human-readable current stage, e.g. "กำลังวิเคราะห์โภชนาการ..." */
+  statusMessage: string
   mealTimeLabel: string
-  onCancel?: () => void
-  cancelable?: boolean
+  /** Tapping "พับเก็บ" (or the backdrop) shrinks to the floating pill. */
+  onMinimize: () => void
 }
 
-const STAGES: { label: string; icon: typeof Sparkles; progress: number }[] = [
-  { label: 'กำลังวิเคราะห์โภชนาการเป้าหมายของคุณ...', icon: Sparkles, progress: 20 },
-  { label: 'กำลังกรองอาหารที่แพ้และข้อจำกัดสุขภาพ...', icon: Sparkles, progress: 40 },
-  { label: 'กำลังจับคู่ส่วนผสมตามช่วงเวลาและเวลาเตรียม...', icon: Clock, progress: 65 },
-  { label: 'กำลังคัดสรรและจัดอันดับ 3 เมนูที่เหมาะสมที่สุด...', icon: ChefHat, progress: 85 },
-  { label: 'เกือบเสร็จแล้ว กำลังตรวจสอบความปลอดภัย...', icon: CheckCircle2, progress: 98 },
-]
+const STAGE_ICONS = [Sparkles, Sparkles, Clock, ChefHat, CheckCircle2]
 
-export function LoadingModal({ mealTimeLabel, onCancel, cancelable = false }: LoadingModalProps) {
-  const [stage, setStage] = useState(0)
-  const current = STAGES[stage]
-
-  useEffect(() => {
-    if (stage >= STAGES.length - 1) return
-    const t = setTimeout(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 950)
-    return () => clearTimeout(t)
-  }, [stage])
+export function LoadingModal({
+  progress,
+  statusMessage,
+  mealTimeLabel,
+  onMinimize,
+}: LoadingModalProps) {
+  // Pick an icon that matches how far along we are.
+  const iconIndex = Math.min(STAGE_ICONS.length - 1, Math.floor((progress / 100) * STAGE_ICONS.length))
+  const StageIcon = STAGE_ICONS[iconIndex]
 
   return (
-    <div className="modal-overlay" role="alertdialog" aria-modal="true">
-      <div className="modal-card relative" style={{ textAlign: 'center' }}>
-        {cancelable && onCancel && (
-          <button className="modal-close" onClick={onCancel} aria-label="ยกเลิก">
-            <span style={{ width: 18, height: 2, background: 'var(--primary)', display: 'block' }} />
-          </button>
-        )}
+    <div
+      className="modal-overlay"
+      role="alertdialog"
+      aria-modal="true"
+      onClick={onMinimize}
+    >
+      <div
+        className="modal-card relative"
+        style={{ textAlign: 'center' }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onMinimize}
+          className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-[rgba(119,136,115,0.08)] px-3 py-2 text-[11px] font-semibold text-[var(--primary)] transition-colors hover:bg-[rgba(119,136,115,0.16)]"
+        >
+          <ChevronDown className="size-3.5" />
+          พับเก็บ
+        </button>
+
         <div style={{ position: 'relative', width: 120, height: 120, margin: '0 auto 22px' }}>
           <div
             style={{
@@ -101,7 +111,7 @@ export function LoadingModal({ mealTimeLabel, onCancel, cancelable = false }: Lo
 
         <div style={{ marginTop: 26, textAlign: 'left' }}>
           <div className="progress-bar" aria-hidden="true">
-            <div className="progress-bar-fill" style={{ width: `${current.progress}%` }} />
+            <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
           </div>
           <div
             style={{
@@ -114,8 +124,8 @@ export function LoadingModal({ mealTimeLabel, onCancel, cancelable = false }: Lo
               fontWeight: 500,
             }}
           >
-            <current.icon style={{ width: 15, height: 15, flexShrink: 0 }} className="spin" />
-            <span>{current.label}</span>
+            <StageIcon style={{ width: 15, height: 15, flexShrink: 0 }} className="spin" />
+            <span>{statusMessage}</span>
           </div>
           <div
             style={{
@@ -126,8 +136,8 @@ export function LoadingModal({ mealTimeLabel, onCancel, cancelable = false }: Lo
               color: 'var(--muted)',
             }}
           >
-            <span>ประมวลผลอยู่ {stage + 1}/{STAGES.length}</span>
-            <span>{current.progress}%</span>
+            <span>ทำงานต่อในพื้นหลังได้ · กด &quot;พับเก็บ&quot;</span>
+            <span>{Math.round(progress)}%</span>
           </div>
         </div>
       </div>

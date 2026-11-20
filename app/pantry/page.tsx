@@ -18,8 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '@/components/AuthProvider'
-import { LoadingModal } from '@/components/LoadingModal'
-import { getDailyQuota, loadPantry, loadProfile, savePantry, saveResult, setDailyQuota } from '@/lib/store'
+import { useMealGeneration } from '@/context/MealGenerationContext'
+import { getDailyQuota, loadPantry, loadProfile, savePantry } from '@/lib/store'
 import {
   DAILY_QUOTA_MAX,
   INGREDIENT_CATEGORIES,
@@ -30,7 +30,6 @@ import {
   type IngredientCategoryId,
   type Pantry as PantryType,
 } from '@/lib/types'
-import type { GenerateResponse } from '@/lib/types'
 
 const MEAL_ICONS: Record<string, typeof Sun> = {
   breakfast: Sun,
@@ -155,13 +154,13 @@ function IngredientCategoryCard({ category, ingredients, onAdd, onRemove }: Ingr
 
 export default function PantryPage() {
   const { user, loading } = useAuth()
+  const { startGeneration, isGenerating, error: generationError } = useMealGeneration()
   const router = useRouter()
 
   const [mealTime, setMealTime] = useState<PantryType['mealTime']>(null)
   const [prepTime, setPrepTime] = useState<PantryType['prepTime']>(null)
   const [ingredientCategories, setIngredientCategories] = useState<IngredientCategories>(createEmptyIngredientCategories)
   const [remaining, setRemaining] = useState(0)
-  const [processing, setProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -186,6 +185,13 @@ export default function PantryPage() {
     }
     setIngredientCategories(getSavedIngredientCategories(saved?.categories))
   }, [loading, user, router])
+
+  // Re-read the quota whenever a (possibly background) generation settles.
+  useEffect(() => {
+    if (isGenerating) return
+    const quota = getDailyQuota()
+    setRemaining(quota.max - quota.used)
+  }, [isGenerating])
 
   const items = useMemo(
     () => INGREDIENT_CATEGORIES.flatMap((category) => ingredientCategories[category.id]),
@@ -216,7 +222,7 @@ export default function PantryPage() {
 
   const selectedMealLabel = MEAL_TIMES.find((m) => m.id === mealTime)?.label || ''
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
     setError(null)
@@ -226,51 +232,12 @@ export default function PantryPage() {
       setError('โปรไฟล์ผู้ใช้ไม่ถูกต้อง กรุณากลับไปกรอกโปรไฟล์ใหม่')
       return
     }
-    setProcessing(true)
-    try {
-      const res = await fetch('/api/generate-recipe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          profile,
-          pantry: { mealTime, prepTime, items },
-        }),
-      })
-      const data = (await res.json()) as GenerateResponse & {
-        error?: string
-        quota?: { max: number; used: number }
-        _meta?: { remaining: number; usedSoFar: number }
-      }
-      if (!res.ok) {
-        if (res.status === 429) {
-          const used = data.quota?.used ?? data._meta?.usedSoFar ?? DAILY_QUOTA_MAX
-          const max = data.quota?.max ?? DAILY_QUOTA_MAX
-          setDailyQuota(used, max)
-          setRemaining(max - used)
-        }
-        throw new Error(data.error || `HTTP ${res.status}`)
-      }
-      saveResult(data as GenerateResponse)
-      const used = data._meta?.usedSoFar ?? 1
-      const max = DAILY_QUOTA_MAX
-      setDailyQuota(used, max)
-      setRemaining(max - used)
-      router.push('/recipes')
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI'
-      console.error('[pantry onSubmit]', msg, err)
-      if (msg.includes('โควต้า') || msg.includes('ความปลอดภัย')) {
-        setError(msg)
-      } else {
-        setError(
-          'ไม่สามารถสร้างเมนูได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง (หากซ้ำหลายครั้งอาจเกิดจากปัญหา API Key หรือเครือข่าย)',
-        )
-      }
-      const q = getDailyQuota()
-      setRemaining(q.max - q.used)
-    } finally {
-      setProcessing(false)
-    }
+    // Hand off to the global provider so generation survives navigation.
+    startGeneration({
+      profile,
+      pantry: { mealTime, prepTime, items },
+      mealTimeLabel: selectedMealLabel,
+    })
   }
 
   if (loading || !user) {
@@ -491,10 +458,10 @@ export default function PantryPage() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'center' }}>
-                {error && (
+                {(error || generationError) && (
                   <div className="error-msg" style={{ margin: 0 }}>
                     <AlertCircle style={{ width: 14, height: 14 }} />
-                    {error}
+                    {error || generationError}
                   </div>
                 )}
                 {!canSubmit && (
@@ -523,10 +490,10 @@ export default function PantryPage() {
                 <button
                   className="btn-primary"
                   type="submit"
-                  disabled={!canSubmit}
+                  disabled={!canSubmit || isGenerating}
                   style={{ justifyContent: 'space-between', padding: '14px 20px' }}
                 >
-                  <span>ประมวลผลเมนูอาหารด้วย AI</span>
+                  <span>{isGenerating ? 'กำลังประมวลผล...' : 'ประมวลผลเมนูอาหารด้วย AI'}</span>
                   <Sparkles style={{ width: 16, height: 16 }} />
                 </button>
               </div>
@@ -534,10 +501,6 @@ export default function PantryPage() {
           </form>
         </div>
       </div>
-
-      {processing && (
-        <LoadingModal mealTimeLabel={selectedMealLabel} />
-      )}
     </div>
   )
 }

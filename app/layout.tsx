@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Kanit, Prompt } from 'next/font/google'
 import { AuthProvider } from '@/components/AuthProvider'
 import { Navbar } from '@/components/Navbar'
+import { MealGenerationProvider } from '@/context/MealGenerationContext'
 import '@/app/globals.css'
 
 const prompt = Prompt({
@@ -35,8 +36,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="th" className={`${prompt.variable} ${kanit.variable} bg-background`}>
       <body className="antialiased">
         <AuthProvider>
-          <Navbar />
-          {children}
+          <MealGenerationProvider>
+            <Navbar />
+            {children}
+          </MealGenerationProvider>
         </AuthProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
