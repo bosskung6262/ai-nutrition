@@ -2,8 +2,14 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { SESSION_COOKIE, verifySession } from '@/lib/session'
 
-const PROTECTED_PAGES = ['/dashboard', '/onboarding', '/pantry', '/recipes', '/smart-swap']
-const PROTECTED_API = ['/api/generate-recipe', '/api/profile', '/api/saved-meals', '/api/quota']
+const PROTECTED_PAGES = ['/dashboard', '/onboarding', '/pantry', '/recipes', '/smart-swap', '/profile']
+const PROTECTED_API = [
+  '/api/generate-recipe',
+  '/api/profile',
+  '/api/saved-meals',
+  '/api/quota',
+  '/api/account',
+]
 
 /**
  * Next.js 16 proxy — replaces the deprecated middleware.ts convention.
@@ -65,9 +71,11 @@ export const config = {
     '/pantry/:path*',
     '/recipes/:path*',
     '/smart-swap/:path*',
+    '/profile/:path*',
     '/api/generate-recipe',
     '/api/profile',
     '/api/saved-meals',
     '/api/quota',
+    '/api/account',
   ],
 }

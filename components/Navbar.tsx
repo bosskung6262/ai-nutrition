@@ -13,11 +13,11 @@ interface BrandLogoProps {
 export function BrandLogo({ compact = false, href = '/' }: BrandLogoProps) {
   return (
     <Link href={href} className="inline-flex items-center gap-2.5" aria-label="NutriGenie หน้าหลัก">
-      <span className="grid size-9 -rotate-[27deg] place-items-center rounded-[50%_45%_50%_42%] bg-[var(--brand)] shadow-sm">
-        <Leaf className="size-[18px] rotate-[27deg] text-[var(--bg)]" />
+      <span className="grid h-8 w-8 -rotate-[27deg] place-items-center rounded-[50%_45%_50%_42%] bg-[var(--brand)] shadow-sm lg:h-9 lg:w-9">
+        <Leaf className="h-4 w-4 rotate-[27deg] text-[var(--bg)] lg:h-5 lg:w-5" />
       </span>
       {!compact && (
-        <span className="font-[var(--font-kanit)] text-[22px] font-semibold tracking-[-0.03em] text-[var(--brand-ink)]">
+        <span className="font-[var(--font-kanit)] text-lg font-bold tracking-tight text-[var(--brand-ink)] lg:text-xl">
           Nutri<span className="text-[var(--brand)]">Genie</span>
         </span>
       )}
@@ -53,11 +53,13 @@ export function Navbar() {
     closeMenu()
   }
 
-  const navLinkClass = (href: string) =>
-    `inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+  const navLinkClass = (href: string, mobile = false) =>
+    `inline-flex items-center gap-2 rounded-full font-medium transition-colors ${
+      mobile ? 'px-3 py-2.5 text-base' : 'px-3.5 py-2 text-sm lg:text-[15px]'
+    } ${
       pathname === href
         ? 'bg-[var(--accent)]/20 text-[var(--primary)]'
-        : 'text-[var(--muted)] hover:text-[var(--primary)]'
+        : 'text-[#1F2E25] hover:text-[var(--primary)]'
     }`
 
   const navLinks: { href: string; label: string; icon?: typeof Leaf }[] = isLandingPage
@@ -76,13 +78,13 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--bg)]/75 backdrop-blur-xl">
-      <div className="shell flex min-h-[76px] items-center justify-between gap-4">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-6 lg:h-[72px] lg:px-12">
         <BrandLogo />
 
-        <nav className="nav-desktop items-center gap-1" aria-label="เมนูหลัก">
+        <nav className="nav-desktop items-center gap-6 lg:gap-8" aria-label="เมนูหลัก">
           {navLinks.map((link) => (
             <Link key={link.href} href={link.href} className={navLinkClass(link.href)}>
-              {link.icon && <link.icon className="size-4" aria-hidden="true" />}
+              {link.icon && <link.icon className="w-4 h-4" aria-hidden="true" />}
               {link.label}
             </Link>
           ))}
@@ -93,30 +95,37 @@ export function Navbar() {
           {!loading &&
             (user ? (
               <>
-                <div className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-white px-3 py-1.5">
-                  <span className="grid size-8 place-items-center rounded-full bg-[var(--color-card)] text-[var(--primary)]">
-                    <User className="size-4" />
+                <Link
+                  href="/profile"
+                  aria-label="จัดการบัญชี"
+                  aria-current={pathname === '/profile' ? 'page' : undefined}
+                  className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                    pathname === '/profile'
+                      ? 'border-[var(--primary)] bg-[var(--accent)]/20 text-[var(--primary)] ring-2 ring-[var(--primary)]/30'
+                      : 'border-[var(--border)] bg-white text-[var(--foreground)] hover:bg-[#2F523E]/10'
+                  }`}
+                >
+                  <span className="grid size-7 place-items-center rounded-full bg-[var(--color-card)] text-[var(--primary)]">
+                    <User className="w-4 h-4" />
                   </span>
-                  <span className="max-w-36 truncate text-sm font-semibold text-[var(--foreground)]">
-                    {user.name}
-                  </span>
-                </div>
+                  <span className="max-w-36 truncate">{user.name}</span>
+                </Link>
                 <button
                   type="button"
-                  className="btn-ghost px-2.5"
+                  className="btn-ghost px-2.5 py-2"
                   onClick={handleLogout}
                   aria-label="ออกจากระบบ"
                   title="ออกจากระบบ"
                 >
-                  <LogOut className="size-4" />
+                  <LogOut className="size-5" />
                 </button>
               </>
             ) : (
               <>
-                <Link href="/login" className="btn-ghost">
+                <Link href="/login" className="btn-ghost px-3.5 py-2 text-sm font-medium">
                   เข้าสู่ระบบ
                 </Link>
-                <Link href="/onboarding" className="btn-primary px-5 py-2.5 text-sm">
+                <Link href="/onboarding" className="btn-primary px-4 py-2 text-sm font-medium">
                   เริ่มใช้งาน
                 </Link>
               </>
@@ -126,12 +135,12 @@ export function Navbar() {
         {/* Mobile Toggle */}
         <button
           type="button"
-          className="btn-ghost nav-mobile-toggle px-2"
+          className="btn-ghost nav-mobile-toggle px-3 py-2.5"
           onClick={() => setIsMenuOpen((open) => !open)}
           aria-label={isMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
           aria-expanded={isMenuOpen}
         >
-          {isMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          {isMenuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
       </div>
 
@@ -139,17 +148,20 @@ export function Navbar() {
       {isMenuOpen && (
         <div
           id="mobile-menu"
-          className="border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3 md:hidden"
+          className="border-t border-[var(--border)] bg-[var(--bg)] py-3 md:hidden"
         >
-          <nav className="shell flex flex-col gap-1" aria-label="เมนูหลักบนมือถือ">
+          <nav
+            className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 px-6 lg:px-12"
+            aria-label="เมนูหลักบนมือถือ"
+          >
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className={navLinkClass(link.href)}
+                className={navLinkClass(link.href, true)}
                 onClick={closeMenu}
               >
-                {link.icon && <link.icon className="size-4" aria-hidden="true" />}
+                {link.icon && <link.icon className="w-4 h-4" aria-hidden="true" />}
                 {link.label}
               </Link>
             ))}
@@ -157,31 +169,43 @@ export function Navbar() {
             {!loading &&
               (user ? (
                 <>
-                  <div className="mt-2 flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-white px-3 py-2">
-                    <span className="grid size-8 place-items-center rounded-full bg-[var(--color-card)] text-[var(--primary)]">
-                      <User className="size-4" />
+                  <Link
+                    href="/profile"
+                    aria-label="จัดการบัญชี"
+                    aria-current={pathname === '/profile' ? 'page' : undefined}
+                    onClick={closeMenu}
+                    className={`mt-2 flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                      pathname === '/profile'
+                        ? 'border-[var(--primary)] bg-[var(--accent)]/20 text-[var(--primary)]'
+                        : 'border-[var(--border)] bg-white text-[var(--foreground)] hover:bg-[#2F523E]/10'
+                    }`}
+                  >
+                    <span className="grid size-7 place-items-center rounded-full bg-[var(--color-card)] text-[var(--primary)]">
+                      <User className="w-4 h-4" />
                     </span>
-                    <span className="truncate text-sm font-semibold text-[var(--foreground)]">
-                      {user.name}
-                    </span>
-                  </div>
+                    <span className="truncate">{user.name}</span>
+                  </Link>
                   <button
                     type="button"
-                    className="btn-ghost mt-2 justify-start"
+                    className="btn-ghost mt-2 justify-start py-3 text-base"
                     onClick={handleLogout}
                   >
-                    <LogOut className="size-4" />
+                    <LogOut className="size-5" />
                     ออกจากระบบ
                   </button>
                 </>
               ) : (
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Link href="/login" className="btn-secondary py-2.5 text-sm" onClick={closeMenu}>
+                  <Link
+                    href="/login"
+                    className="btn-secondary py-3 text-base font-medium"
+                    onClick={closeMenu}
+                  >
                     เข้าสู่ระบบ
                   </Link>
                   <Link
                     href="/onboarding"
-                    className="btn-primary py-2.5 text-sm"
+                    className="btn-primary py-3 text-base font-medium"
                     onClick={closeMenu}
                   >
                     เริ่มใช้งาน

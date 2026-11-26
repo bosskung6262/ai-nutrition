@@ -1,6 +1,15 @@
 'use client'
 
-import type { AuthUser, DailyQuota, GenerateResponse, Pantry, Profile, Recipe, SavedMeal } from './types'
+import type {
+  AuthUser,
+  DailyQuota,
+  GenerateResponse,
+  IngredientCategories,
+  Pantry,
+  Profile,
+  Recipe,
+  SavedMeal,
+} from './types'
 import type { MealPlanItem } from '@/types/meal-plan'
 import { DAILY_QUOTA_MAX } from './types'
 import { Award, Clock, Dumbbell } from 'lucide-react'
@@ -82,6 +91,12 @@ export function toRecipe(api: GenerateResponse['recipes'][number]): Recipe {
 export interface StoredAuth {
   user: AuthUser
   passwordHash: string
+  /**
+   * Email the hash was salted with (`hashEmail(password + email)`), frozen the
+   * first time the account email changes so switching email never invalidates
+   * the stored password.
+   */
+  saltEmail?: string
 }
 
 export function getUserList(): StoredAuth[] {
@@ -121,6 +136,79 @@ export function clearAuth() {
   localStorage.removeItem(REMEMBER_KEY)
 }
 
+/**
+ * Persist a display-name / email change to the credential list and the live
+ * session. Returns the updated user, or null when nobody is signed in.
+ */
+export function updateStoredUser(patch: { name?: string; email?: string }): AuthUser | null {
+  if (typeof window === 'undefined') return null
+  const current = getCurrentUser()
+  if (!current) return null
+
+  const nextEmail = patch.email?.trim().toLowerCase()
+  const updated: AuthUser = {
+    ...current,
+    name: patch.name?.trim() || current.name,
+    email: nextEmail || current.email,
+  }
+
+  const list = getUserList()
+  const entry = list.find((e) => e.user.email === current.email)
+  if (entry) {
+    // Freeze the original salt once, so login keeps working after the change.
+    if (nextEmail && nextEmail !== current.email && !entry.saltEmail) {
+      entry.saltEmail = current.email
+    }
+    entry.user = updated
+    saveUserList(list)
+  }
+
+  sessionStorage.setItem(AUTH_KEY, JSON.stringify(updated))
+  if (localStorage.getItem(REMEMBER_KEY)) {
+    localStorage.setItem(
+      REMEMBER_KEY,
+      JSON.stringify({ user: updated, expires: Date.now() + 30 * 24 * 60 * 60 * 1000 }),
+    )
+  }
+  return updated
+}
+
+/** Verify the current password, then store the new one. False = wrong current password. */
+export function changeUserPassword(
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): boolean {
+  const list = getUserList()
+  const target = email.trim().toLowerCase()
+  const entry = list.find((e) => e.user.email === target)
+  if (!entry) return false
+  const salt = entry.saltEmail ?? email
+  if (entry.passwordHash !== hashEmail(currentPassword + salt)) return false
+  entry.passwordHash = hashEmail(newPassword + salt)
+  saveUserList(list)
+  return true
+}
+
+/** Wipe every app-owned key from local + session storage (used after account deletion). */
+export function clearAllAppStorage() {
+  if (typeof window === 'undefined') return
+  const keys = [
+    AUTH_KEY,
+    AUTH_KEY + '-list',
+    REMEMBER_KEY,
+    PROFILE_KEY,
+    PANTRY_KEY,
+    RESULT_KEY,
+    QUOTA_KEY,
+    SAVED_KEY,
+  ]
+  for (const key of keys) {
+    localStorage.removeItem(key)
+    sessionStorage.removeItem(key)
+  }
+}
+
 export function generateOTP(): string {
   return String(Math.floor(100000 + Math.random() * 900000))
 }
@@ -144,7 +232,7 @@ export function verifyUserLogin(email: string, password: string): AuthUser | nul
   const list = getUserList()
   const entry = list.find((e) => e.user.email === email.trim().toLowerCase())
   if (!entry) return null
-  if (entry.passwordHash !== hashEmail(password + email)) return null
+  if (entry.passwordHash !== hashEmail(password + (entry.saltEmail ?? email))) return null
   return entry.user
 }
 
@@ -168,6 +256,7 @@ export function resetUserPassword(email: string, newPassword: string): boolean {
   const idx = list.findIndex((e) => e.user.email === email.trim().toLowerCase())
   if (idx === -1) return false
   list[idx].passwordHash = hashEmail(newPassword + email)
+  list[idx].saltEmail = email
   saveUserList(list)
   return true
 }
@@ -219,6 +308,38 @@ export function loadPantry(): Pantry | null {
   if (typeof window === 'undefined') return null
   const raw = sessionStorage.getItem(PANTRY_KEY)
   return raw ? (JSON.parse(raw) as Pantry) : null
+}
+
+/**
+ * Everyday Thai household staples — pre-loaded so users do not have to type the
+ * basics (especially the 18 common seasonings) one by one.
+ * Shared by the initial sessionStorage auto-population and the
+ * "เซตติดบ้านพื้นฐาน" reset/merge action on the pantry page.
+ */
+export const DEFAULT_PANTRY_TEMPLATE: IngredientCategories = {
+  protein: ['ไข่ไก่', 'อกไก่'],
+  vegetables: ['กระเทียม', 'พริก', 'ต้นหอม', 'หอมแดง'],
+  carbs: ['ข้าวสวย'],
+  seasonings: [
+    'น้ำปลา',
+    'ซีอิ๊วขาว',
+    'ซีอิ๊วดำ',
+    'ซอสหอยนางรม',
+    'ซอสปรุงรสฝาเขียว',
+    'ผงชูรส',
+    'ผงปรุงรส',
+    'เกลือ',
+    'น้ำตาลทราย',
+    'น้ำตาลปี๊บ',
+    'พริกไทยป่น',
+    'พริกป่น',
+    'ข้าวคั่ว',
+    'น้ำส้มสายชู',
+    'ซอสมะเขือเทศ',
+    'ซอสพริก',
+    'กะปิ',
+    'น้ำมันพืช',
+  ],
 }
 
 export function saveResult(result: GenerateResponse) {

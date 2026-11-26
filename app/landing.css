@@ -1,41 +1,87 @@
 /* Landing page styles only, scoped to `.landing-page` (the outermost wrapper of
    app/page.tsx) so nothing leaks into other routes during client-side navigation.
    Base reset, design tokens, fonts and .shell are provided by globals.css. */
-.landing-page .primary-button svg,
+.landing-page .primary-button svg {
+   width: 17px;
+   height: 17px;
+}
+
 .landing-page .text-link svg {
-   width: 15px;
-   height: 15px;
+   width: 18px;
+   height: 18px;
 }
 
 .landing-page .hero {
-   min-height: 650px;
+   min-height: calc(100vh - 80px);
    display: grid;
-   grid-template-columns: .9fr 1.1fr;
+   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
    align-items: center;
-   gap: 40px;
-   padding: 68px 0 80px;
+   gap: clamp(48px, 5vw, 64px);
+   padding-block: 64px;
+}
+
+/* Navbar is taller (h-24 = 96px) on desktop — keep the hero filling one viewport. */
+@media (min-width: 1024px) {
+   .landing-page .hero {
+      min-height: calc(100vh - 96px);
+   }
+}
+
+/* Unified wide container for every landing section (scoped to `.landing-page`
+   so other routes keep the global 1200px .shell). Uses the same
+   max-w-[1440px] + px-8 / lg:px-16 formula as the navbar so both edges line up. */
+.landing-page .shell {
+   width: 100%;
+   max-width: 1440px;
+   margin-inline: auto;
+   padding-inline: 32px;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .shell {
+      padding-inline: 64px;
+   }
 }
 
 .landing-page .kicker,
 .landing-page .section-label {
    color: #708c77;
-   font-size: 12px;
+   font-size: 14px;
    font-weight: 600;
    letter-spacing: .05em;
 }
 
+@media (min-width: 1024px) {
+   .landing-page .section-label {
+      font-size: 16px;
+   }
+}
+
 .landing-page .kicker {
    display: flex;
-   gap: 8px;
+   gap: 9px;
    align-items: center;
    margin-bottom: 23px;
+   font-size: 14px;
 }
 
 .landing-page .kicker svg {
-   width: 16px;
+   width: 18px;
 }
 
-.landing-page .hero h1,
+@media (min-width: 1024px) {
+   .landing-page .kicker {
+      font-size: 16px;
+   }
+}
+
+.landing-page .hero h1 {
+   margin: 0;
+   color: var(--foreground);
+   font: 600 clamp(48px, 6vw, 72px)/1.1 var(--font-kanit), sans-serif;
+   letter-spacing: -.03em;
+}
+
 .landing-page h2 {
    margin: 0;
    color: var(--foreground);
@@ -50,17 +96,23 @@
 }
 
 .landing-page .hero-copy>p {
-   max-width: 470px;
-   margin: 27px 0 30px;
+   max-width: 672px;
+   margin: 27px 0 34px;
    color: var(--muted-foreground);
-   font-size: 15px;
-   line-height: 1.9;
+   font-size: 18px;
+   line-height: 1.65;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .hero-copy>p {
+      font-size: 20px;
+   }
 }
 
 .landing-page .hero-actions {
    display: flex;
    align-items: center;
-   gap: 25px;
+   gap: 28px;
 }
 
 .landing-page .primary-button {
@@ -70,10 +122,16 @@
    background: var(--primary);
    color: #fff;
    border-radius: 999px;
-   padding: 14px 22px;
-   font-size: 13px;
+   padding: 16px 32px;
+   font-size: 16px;
    box-shadow: 0 10px 24px #49665325;
    transition: transform .2s, box-shadow .2s;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .primary-button {
+      font-size: 18px;
+   }
 }
 
 .landing-page .primary-button:hover {
@@ -82,8 +140,17 @@
 }
 
 .landing-page .quiet-link {
+   display: inline-flex;
+   align-items: center;
    color: #708078;
-   font-size: 13px;
+   font-size: 16px;
+   font-weight: 500;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .quiet-link {
+      font-size: 18px;
+   }
 }
 
 .landing-page .quiet-link span {
@@ -94,10 +161,16 @@
    display: flex;
    align-items: center;
    gap: 13px;
-   margin-top: 45px;
+   margin-top: 28px;
    color: var(--muted-foreground);
-   font-size: 12px;
+   font-size: 14px;
    line-height: 1.45;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .trust-row {
+      font-size: 16px;
+   }
 }
 
 .landing-page .trust-row strong {
@@ -144,7 +217,17 @@
    position: relative;
    display: grid;
    place-items: center;
-   min-height: 475px;
+   min-height: 560px;
+}
+
+/* Tight wrapper around the recipe card + its floating badges. Anchoring the
+   badges here (instead of the wider hero cell) keeps them glued to the card
+   edges so both scale and drift together as one showcase. */
+.landing-page .showcase {
+   position: relative;
+   width: 100%;
+   max-width: 540px;
+   margin-inline: auto;
 }
 
 .landing-page .grid-texture {
@@ -181,14 +264,23 @@
 .landing-page .recipe-card {
    position: relative;
    z-index: 1;
-   width: min(430px, 82%);
-   padding: 20px;
+   width: 100%;
+   max-width: 540px;
+   margin-left: auto;
+   margin-right: auto;
+   padding: 24px;
    border: 1px solid #ffffffaa;
-   border-radius: 22px;
+   border-radius: 24px;
    background: #fffffff0;
    box-shadow: 0 28px 70px #49665328;
    backdrop-filter: blur(15px);
    animation: float 6s ease-in-out infinite;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .recipe-card {
+      padding: 32px;
+   }
 }
 
 .landing-page .recipe-topline,
@@ -201,105 +293,41 @@
 
 .landing-page .pill {
    border-radius: 999px;
-   padding: 5px 11px;
+   padding: 7px 14px;
    background: #e8f0e5;
    color: #65806b;
-   font-size: 10px;
+   font-size: 13px;
 }
 
 .landing-page .dots {
    color: #91a694;
    letter-spacing: 3px;
-}
-
-.landing-page .dish-art {
-   position: relative;
-   height: 190px;
-   overflow: hidden;
-   margin: 16px 0;
-   border-radius: 15px;
-   background: #d4dfd2;
-}
-
-.landing-page .dish-art:before {
-   content: '';
-   position: absolute;
-   inset: 0;
-   background: radial-gradient(circle at 38% 45%, #f4c487 0 11%, transparent 12%), radial-gradient(circle at 64% 35%, #d78967 0 13%, transparent 14%), radial-gradient(circle at 52% 65%, #e7a55a 0 12%, transparent 13%), radial-gradient(circle at 73% 65%, #9cae70 0 14%, transparent 15%);
-}
-
-.landing-page .dish-bowl {
-   position: absolute;
-   left: 17%;
-   right: 17%;
-   bottom: 23px;
-   height: 72px;
-   display: flex;
-   justify-content: space-around;
-   align-items: center;
-   padding: 0 20px;
-   border-radius: 10px 10px 42% 42%;
-   background: #f9f7ef;
-   box-shadow: 0 12px 0 #d7c9a9;
-}
-
-.landing-page .dish-bowl span {
-   width: 39px;
-   height: 39px;
-   border-radius: 50%;
-   background: #71906e;
-}
-
-.landing-page .dish-bowl span:nth-child(2) {
-   background: #e2a765;
-}
-
-.landing-page .dish-bowl span:nth-child(3) {
-   background: #d57d64;
-}
-
-.landing-page .dish-bowl span:nth-child(4) {
-   background: #bfcb7e;
-}
-
-.landing-page .dish-leaf {
-   position: absolute;
-   width: 90px;
-   height: 30px;
-   border-radius: 100% 0;
-   background: #71906e;
-   transform: rotate(28deg);
-}
-
-.landing-page .leaf-one {
-   top: 32px;
-   left: 52px;
-}
-
-.landing-page .leaf-two {
-   top: 53px;
-   right: 35px;
-   transform: rotate(-28deg);
-   background: #92a96f;
+   font-size: 16px;
 }
 
 .landing-page .eyebrow {
    margin: 0 0 4px;
    color: #91a694;
-   font-size: 11px;
+   font-size: 13px;
 }
 
 .landing-page .recipe-copy h3 {
    margin: 0;
    color: #294134;
-   font: 500 22px/1.3 var(--font-kanit);
+   font: 500 24px/1.3 var(--font-kanit);
+}
+
+@media (min-width: 1024px) {
+   .landing-page .recipe-copy h3 {
+      font-size: 30px;
+   }
 }
 
 .landing-page .round-button {
    display: grid;
    place-items: center;
-   width: 39px;
-   height: 39px;
+   width: 48px;
+   height: 48px;
    border: 0;
    border-radius: 50%;
    background: var(--primary);
@@ -307,15 +335,21 @@
 }
 
 .landing-page .round-button svg {
-   width: 16px;
+   width: 20px;
 }
 
 .landing-page .macro-row {
-   margin-top: 18px;
-   padding-top: 14px;
+   margin-top: 16px;
+   padding-top: 16px;
    border-top: 1px solid #e4e8e1;
    color: #91a097;
-   font-size: 10px;
+   font-size: 16px;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .macro-row {
+      font-size: 18px;
+   }
 }
 
 .landing-page .macro-row b {
@@ -325,32 +359,58 @@
 
 .landing-page .floating-note {
    position: absolute;
-   z-index: 2;
+   z-index: 10;
    display: flex;
    align-items: center;
-   gap: 8px;
-   padding: 9px 13px;
+   gap: 10px;
+   padding: 12px 18px;
    border: 1px solid #ffffffaa;
-   border-radius: 10px;
+   border-radius: 14px;
    background: #ffffffe8;
    color: #607169;
-   box-shadow: 0 8px 20px #4966531a;
-   font-size: 11px;
+   box-shadow: 0 10px 24px #49665329;
+   font-size: 13px;
+   backdrop-filter: blur(6px);
+}
+
+@media (min-width: 1024px) {
+   .landing-page .floating-note {
+      font-size: 14px;
+   }
 }
 
 .landing-page .floating-note svg {
-   width: 14px;
+   width: 18px;
    color: #7da27f;
 }
 
+/* Gentle parallax float for the badges: same motion language as the card
+   (@keyframes float) but a short 6px travel and offset phases so the two
+   badges drift organically out of sync with each other and the card. */
+@keyframes badge-float {
+
+   0%,
+   100% {
+      transform: translateY(0);
+   }
+
+   50% {
+      transform: translateY(-6px);
+   }
+}
+
 .landing-page .note-one {
-   top: 20%;
-   left: 1%;
+   top: 14%;
+   left: -26px;
+   animation: badge-float 6s ease-in-out infinite;
+   animation-delay: -1.5s;
 }
 
 .landing-page .note-two {
-   right: 0;
-   bottom: 17%;
+   top: 52%;
+   right: -26px;
+   animation: badge-float 7s ease-in-out infinite;
+   animation-delay: -3s;
 }
 
 .landing-page .note-two b {
@@ -361,7 +421,7 @@
    display: flex;
    justify-content: space-between;
    align-items: center;
-   padding: 24px 0 35px;
+   padding-block: 24px 35px;
    border-top: 1px solid var(--border);
    color: #a0aaa3;
    font-size: 11px;
@@ -381,40 +441,65 @@
 
 .landing-page .features-section,
 .landing-page .workflow {
-   padding: 105px 0;
+   padding-block: 80px;
 }
 
-.landing-page .section-heading {
-   display: flex;
-   justify-content: space-between;
-   align-items: flex-end;
-   gap: 25px;
-   margin-bottom: 56px;
+@media (min-width: 1024px) {
+   .landing-page .features-section,
+   .landing-page .workflow {
+      padding-block: 96px;
+   }
 }
 
 .landing-page .section-heading h2 {
-   margin-top: 13px;
-   font-size: clamp(40px, 4.5vw, 59px);
+   margin-top: 16px;
+   line-height: 1.15;
+   font-size: clamp(36px, 5vw, 60px);
 }
 
 .landing-page .section-heading>p {
    color: var(--muted-foreground);
-   font-size: 13px;
-   line-height: 1.8;
+   font-size: 16px;
+   line-height: 1.65;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .section-heading>p {
+      font-size: 20px;
+   }
 }
 
 .landing-page .features-grid {
    display: grid;
    grid-template-columns: repeat(3, 1fr);
-   gap: 16px;
+   gap: 24px;
+   margin-top: 48px;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .features-grid {
+      gap: 32px;
+      margin-top: 64px;
+   }
 }
 
 .landing-page .feature-card {
-   padding: 31px 28px 27px;
+   display: flex;
+   flex-direction: column;
+   justify-content: space-between;
+   min-height: 260px;
+   padding: 32px;
    border: 1px solid var(--border);
-   border-radius: 18px;
+   border-radius: 24px;
    background: #fbfcf8;
    transition: transform .25s, box-shadow .25s;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .feature-card {
+      min-height: 300px;
+      padding: 40px;
+   }
 }
 
 .landing-page .feature-card:hover {
@@ -435,44 +520,100 @@
 }
 
 .landing-page .feature-card h3 {
-   margin: 0 0 10px;
-   font: 500 21px var(--font-kanit);
+   margin: 0 0 12px;
+   font: 500 24px/1.25 var(--font-kanit);
 }
 
 .landing-page .feature-card p {
    min-height: 68px;
-   margin: 0 0 21px;
+   margin: 0 0 24px;
    color: #849088;
-   font-size: 13px;
-   line-height: 1.8;
+   font-size: 16px;
+   line-height: 1.7;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .feature-card h3 {
+      font-size: 30px;
+   }
+
+   .landing-page .feature-card p {
+      font-size: 18px;
+   }
 }
 
 .landing-page .text-link {
    display: inline-flex;
    align-items: center;
-   gap: 9px;
+   gap: 10px;
    color: var(--primary);
-   font-size: 12px;
+   font-size: 16px;
+   font-weight: 500;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .text-link {
+      font-size: 18px;
+   }
 }
 
 .landing-page .workflow {
-   padding-top: 35px;
+   padding-top: 24px;
 }
 
-.landing-page .compact {
-   margin-bottom: 50px;
+@media (min-width: 1024px) {
+   .landing-page .workflow {
+      padding-top: 32px;
+   }
 }
 
 .landing-page .steps {
    display: grid;
-   grid-template-columns: repeat(3, 1fr);
-   gap: 20px;
+   grid-template-columns: 1fr;
+   gap: 32px;
+   margin-top: 48px;
+}
+
+@media (min-width: 768px) {
+   .landing-page .steps {
+      grid-template-columns: repeat(3, 1fr);
+   }
+}
+
+@media (min-width: 1024px) {
+   .landing-page .steps {
+      gap: 48px;
+      margin-top: 64px;
+   }
 }
 
 .landing-page .step {
-   position: relative;
    display: flex;
-   gap: 18px;
+   flex-direction: column;
+   gap: 14px;
+   padding-top: 28px;
+   border-top: 2px solid #1f2e251f;
+}
+
+.landing-page .step-head {
+   display: flex;
+   align-items: center;
+   gap: 12px;
+}
+
+.landing-page .step-icon {
+   display: grid;
+   place-items: center;
+   width: 44px;
+   height: 44px;
+   border-radius: 50%;
+   background: #e5eee1;
+   color: #668269;
+}
+
+.landing-page .step-icon svg {
+   width: 21px;
+   height: 21px;
 }
 
 .landing-page .step-num {
@@ -480,45 +621,69 @@
    font: 500 14px var(--font-kanit);
 }
 
+@media (min-width: 1024px) {
+   .landing-page .step-num {
+      font-size: 16px;
+   }
+}
+
 .landing-page .step h3 {
-   margin: -4px 0 5px;
-   font: 500 19px var(--font-kanit);
+   margin: 0;
+   font: 700 20px/1.3 var(--font-kanit);
+}
+
+@media (min-width: 1024px) {
+   .landing-page .step h3 {
+      font-size: 24px;
+   }
 }
 
 .landing-page .step p {
    margin: 0;
    color: #849088;
-   font-size: 12px;
+   font-size: 16px;
+   line-height: 1.625;
 }
 
-.landing-page .step-line {
-   position: absolute;
-   top: 10px;
-   left: 47px;
-   width: calc(100% - 65px);
-   border-top: 1px dashed #cbd7cb;
+@media (min-width: 1024px) {
+   .landing-page .step p {
+      font-size: 18px;
+   }
 }
 
 .landing-page .cta-section {
-   padding: 80px 0;
+   padding-block: 80px;
+}
+
+@media (min-width: 1024px) {
+   .landing-page .cta-section {
+      padding-block: 96px;
+   }
 }
 
 .landing-page .cta-card {
    display: flex;
    align-items: center;
    justify-content: space-between;
-   gap: 30px;
-   padding: 62px 75px;
-   border-radius: 25px;
+   gap: 40px;
+   padding: 64px 40px;
+   border-radius: 28px;
    background: var(--primary);
    color: #f8f7f2;
    overflow: hidden;
 }
 
+@media (min-width: 1024px) {
+   .landing-page .cta-card {
+      padding: 80px 96px;
+   }
+}
+
 .landing-page .cta-card h2 {
-   margin-top: 14px;
+   margin-top: 16px;
    color: #f8f7f2;
-   font-size: clamp(38px, 4.5vw, 59px);
+   line-height: 1.15;
+   font-size: clamp(36px, 5vw, 60px);
 }
 
 .landing-page .cta-card h2 em {
@@ -528,7 +693,7 @@
 .landing-page .cta-card p {
    margin: 20px 0 0;
    color: #d4e0d3;
-   font-size: 13px;
+   font-size: 16px;
 }
 
 .landing-page .primary-button.light {
@@ -537,29 +702,16 @@
    white-space: nowrap;
 }
 
-.landing-page .footer {
-   display: flex;
-   justify-content: space-between;
-   align-items: center;
-   padding: 25px 0 35px;
-   border-top: 1px solid var(--border);
-   color: #9ca8a0;
-   font-size: 11px;
-}
-
-.landing-page .footer a {
-   color: #708c77;
-}
-
 @media (max-width: 760px) {
    .landing-page .hero {
       grid-template-columns: 1fr;
       gap: 8px;
-      padding: 54px 0 55px;
+      min-height: auto;
+      padding-block: 54px 55px;
    }
 
    .landing-page .hero h1 {
-      font-size: 57px;
+      font-size: clamp(32px, 9vw, 57px);
    }
 
    .landing-page .hero-visual {
@@ -567,19 +719,21 @@
    }
 
    .landing-page .recipe-card {
-      width: 86%;
+      width: 100%;
    }
 
    .landing-page .floating-note {
-      transform: scale(.9);
+      /* Use the independent `scale` property so it composes with the
+         badge-float animation's `transform: translateY(...)`. */
+      scale: .9;
    }
 
    .landing-page .note-one {
-      left: -7%;
+      left: -8px;
    }
 
    .landing-page .note-two {
-      right: -5%;
+      right: -8px;
    }
 
    .landing-page .proof {
@@ -595,38 +749,20 @@
 
    .landing-page .features-section,
    .landing-page .workflow {
-      padding: 72px 0;
+      padding-block: 72px;
    }
 
-   .landing-page .section-heading {
-      display: block;
-      margin-bottom: 35px;
-   }
-
-   .landing-page .section-heading>p {
-      margin-top: 22px;
-   }
-
-   .landing-page .features-grid,
-   .landing-page .steps {
+   .landing-page .features-grid {
       grid-template-columns: 1fr;
-      gap: 12px;
+      gap: 16px;
    }
 
    .landing-page .feature-card p {
       min-height: auto;
    }
 
-   .landing-page .step {
-      padding: 12px 0;
-   }
-
-   .landing-page .step-line {
-      display: none;
-   }
-
    .landing-page .cta-section {
-      padding: 50px 0;
+      padding-block: 64px;
    }
 
    .landing-page .cta-card {
@@ -634,17 +770,11 @@
       padding: 40px 27px;
    }
 
+   .landing-page .cta-card h2 {
+      font-size: 30px;
+   }
+
    .landing-page .cta-card .primary-button {
       margin-top: 27px;
-   }
-
-   .landing-page .footer {
-      flex-wrap: wrap;
-      gap: 15px;
-   }
-
-   .landing-page .footer>span {
-      order: 3;
-      width: 100%;
    }
 }

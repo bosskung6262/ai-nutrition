@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/components/AuthProvider'
 import { useMealGeneration } from '@/context/MealGenerationContext'
-import { getDailyQuota, loadPantry, loadProfile, savePantry } from '@/lib/store'
+import { DEFAULT_PANTRY_TEMPLATE, getDailyQuota, loadPantry, loadProfile, savePantry } from '@/lib/store'
 import {
   DAILY_QUOTA_MAX,
   INGREDIENT_CATEGORIES,
@@ -183,7 +183,8 @@ export default function PantryPage() {
       setMealTime(saved.mealTime)
       setPrepTime(saved.prepTime)
     }
-    setIngredientCategories(getSavedIngredientCategories(saved?.categories))
+    // First visit (nothing saved yet): pre-load the everyday household staples.
+    setIngredientCategories(getSavedIngredientCategories(saved?.categories ?? DEFAULT_PANTRY_TEMPLATE))
   }, [loading, user, router])
 
   // Re-read the quota whenever a (possibly background) generation settles.
@@ -216,6 +217,22 @@ export default function PantryPage() {
       ...current,
       [categoryId]: current[categoryId].filter((item) => item !== ingredient),
     }))
+  }
+
+  // Merge the everyday staples back in without discarding anything the user added.
+  const applyDefaultTemplate = () => {
+    setIngredientCategories((current) =>
+      INGREDIENT_CATEGORIES.reduce<IngredientCategories>((next, category) => {
+        const merged = [...current[category.id]]
+        DEFAULT_PANTRY_TEMPLATE[category.id].forEach((item) => {
+          if (!merged.some((entry) => normalizeIngredient(entry) === normalizeIngredient(item))) {
+            merged.push(item)
+          }
+        })
+        next[category.id] = merged
+        return next
+      }, createEmptyIngredientCategories()),
+    )
   }
 
   const canSubmit = Boolean(mealTime) && Boolean(prepTime) && items.length > 0 && remaining > 0
@@ -375,14 +392,27 @@ export default function PantryPage() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: 10,
                   marginBottom: 12,
+                  flexWrap: 'wrap',
                 }}
               >
                 <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--foreground)' }}>
                   วัตถุดิบที่คุณมีตอนนี้ (เลือกได้หลายอย่าง)
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  เลือกแล้ว {items.length} รายการ
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    เลือกแล้ว {items.length} รายการ
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={applyDefaultTemplate}
+                    style={{ padding: '7px 12px', fontSize: 12.5, fontWeight: 600 }}
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    เซตติดบ้านพื้นฐาน
+                  </button>
                 </div>
               </div>
 
@@ -393,7 +423,7 @@ export default function PantryPage() {
                   background: 'var(--bg)',
                   border: '1px solid var(--border)',
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
                   gap: 10,
                 }}
               >

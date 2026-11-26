@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import {
+  changeUserPassword,
+  clearAllAppStorage,
   clearAuth,
   createUser,
   findUserByEmail,
@@ -9,6 +11,7 @@ import {
   getCurrentUser,
   resetUserPassword,
   setAuthUser,
+  updateStoredUser,
   verifyAndActivateUser,
   verifyUserLogin,
 } from '@/lib/store'
@@ -59,6 +62,16 @@ interface AuthContextValue {
     password: string,
     rememberMe: boolean,
   ) => { ok: boolean; error?: string }
+  updateAccount: (patch: { name?: string; email?: string }) => Promise<{
+    ok: boolean
+    user?: AuthUser
+    error?: string
+  }>
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => { ok: boolean; error?: string }
+  deleteAccount: () => Promise<void>
   cancelOtpFlow: () => void
   otp: string | null
   otpTargetEmail: string | null
@@ -95,9 +108,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearAuth()
     setUser(null)
     // Await the server-side cookie clear so the proxy does not bounce us back
-    // to /dashboard still holding the old session.
+    // to a protected page still holding the old session.
     await clearSessionCookie()
-    window.location.href = '/login'
+    window.location.href = '/'
+  }
+
+  /* ── Account management ─────────────────────────────────────────── */
+
+  const updateAccount = async (patch: { name?: string; email?: string }) => {
+    const current = getCurrentUser()
+    if (!current) return { ok: false as const, error: 'ไม่พบผู้ใช้ที่เข้าสู่ระบบ' }
+
+    const nextEmail = patch.email?.trim().toLowerCase()
+    if (nextEmail && nextEmail !== current.email && findUserByEmail(nextEmail)) {
+      return { ok: false as const, error: 'อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้อีเมลอื่น' }
+    }
+
+    // Server first: migrate the Supabase rows + re-mint the cookie while the
+    // current (old) session cookie is still the valid identity.
+    const res = await fetch('/api/account', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => null)
+    // 4xx = a real rejection (bad format / email taken) — abort. 5xx or a
+    // network failure only means the server store is unavailable, so the
+    // client-side credentials still update below.
+    if (res && res.status >= 400 && res.status < 500) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null
+      return { ok: false as const, error: data?.error || 'ไม่สามารถอัปเดตบัญชีได้' }
+    }
+
+    const updated = updateStoredUser(patch)
+    if (!updated) return { ok: false as const, error: 'ไม่พบผู้ใช้ที่เข้าสู่ระบบ' }
+    setUser(updated)
+    // Fallback cookie re-mint for when the API call above was unreachable.
+    if (updated.email !== current.email) setSessionCookie(updated.email)
+    return { ok: true as const, user: updated }
+  }
+
+  const changePassword = (currentPassword: string, newPassword: string) => {
+    const current = getCurrentUser()
+    if (!current) return { ok: false as const, error: 'ไม่พบผู้ใช้ที่เข้าสู่ระบบ' }
+    if (!changeUserPassword(current.email, currentPassword, newPassword)) {
+      return { ok: false as const, error: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' }
+    }
+    return { ok: true as const }
+  }
+
+  const deleteAccount = async () => {
+    // Purge server-side rows first while the session cookie is still valid.
+    await fetch('/api/account', { method: 'DELETE' }).catch(() => null)
+    clearAllAppStorage()
+    setUser(null)
+    await clearSessionCookie()
+    window.location.href = '/'
   }
 
   /* ── Signup ─────────────────────────────────────────────────────── */
@@ -211,6 +276,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       requestForgotOtp,
       confirmForgotAndReset,
       login,
+      updateAccount,
+      changePassword,
+      deleteAccount,
       cancelOtpFlow,
       otp,
       otpTargetEmail,
