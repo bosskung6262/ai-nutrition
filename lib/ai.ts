@@ -26,6 +26,19 @@ export function candidateModels(): string[] {
   return all.filter((model, index) => all.indexOf(model) === index);
 }
 
+/**
+ * Hard ceiling for a single model attempt. A hung or rate-limited model is
+ * aborted here (instead of the default SDK exponential backoff) so the fallback
+ * chain moves on immediately rather than freezing the request for minutes.
+ */
+const PER_ATTEMPT_TIMEOUT_MS = 30_000;
+
+/** Trim provider errors down to a short, log-friendly one-liner. */
+function shortReason(error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error);
+  return reason.replace(/\s+/g, " ").slice(0, 300);
+}
+
 type GenerateArgs<T extends z.ZodType> = {
   /** Log prefix, e.g. "[POST /api/smart-swap]". */
   step: string;
@@ -69,18 +82,32 @@ export async function generateObjectWithFallback<T extends z.ZodType>({
     : { prompt };
 
   for (const modelName of candidateModels()) {
+    const startedAt = Date.now();
+    console.info(`${step} Trying model "${modelName}"…`);
     try {
       const { object } = await generateObject({
         model: google(modelName),
         instructions: system,
         ...promptField,
         schema,
+        // Fail fast: no SDK-level retry/backoff so a throttled or dead model
+        // hands off to the next candidate immediately.
+        maxRetries: 0,
+        // A single attempt can never hang for minutes.
+        abortSignal: AbortSignal.timeout(PER_ATTEMPT_TIMEOUT_MS),
+        // Structured JSON generation needs no chain-of-thought; disabling
+        // reasoning keeps Gemini Flash structured responses in the seconds range.
+        reasoning: "none",
       });
+      const ms = Date.now() - startedAt;
+      console.info(`${step} Model "${modelName}" succeeded in ${ms}ms`);
       return { object: object as z.infer<T>, model: modelName };
     } catch (error: unknown) {
       lastError = error;
-      const reason = error instanceof Error ? error.message : String(error);
-      console.warn(`${step} Model "${modelName}" failed, trying next candidate: ${reason}`);
+      const ms = Date.now() - startedAt;
+      console.warn(
+        `${step} Model "${modelName}" failed after ${ms}ms, trying next candidate: ${shortReason(error)}`,
+      );
     }
   }
 
