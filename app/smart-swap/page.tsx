@@ -42,10 +42,18 @@ const RESTRICTIONS_MAX_LEN = 120
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`
 
+/** Staged Thai status copy keyed to the simulated progress value. */
+const stageMessage = (progress: number) => {
+  if (progress < 30) return 'กำลังวิเคราะห์เมนูต้นฉบับ...'
+  if (progress < 60) return 'กำลังตรวจสอบข้อจำกัดสุขภาพและเป้าหมายของคุณ...'
+  if (progress < 85) return 'AI กำลังคิดสูตรทางเลือกตามเงื่อนไขที่คุณเลือก...'
+  return 'กำลังคำนวณแคลอรี สารอาหารและสรุปผลลัพธ์...'
+}
+
 export default function SmartSwapPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
-  const { generateSwap, data, isLoading, error } = useSmartSwap()
+  const { generateSwap, data, isLoading, error, progress } = useSmartSwap()
 
   const [query, setQuery] = useState('')
   const [restrictions, setRestrictions] = useState('')
@@ -285,16 +293,27 @@ export default function SmartSwapPage() {
           </form>
 
           {isLoading && (
-            <section className="glass-card mt-6 p-6" aria-busy="true" aria-live="polite">
-              <div className="h-5 w-2/3 animate-pulse rounded-full" style={{ background: 'var(--card)' }} />
-              <div className="mt-5 space-y-3">
-                {[0, 1, 2].map((row) => (
+            <section
+              className="mt-6 rounded-3xl border p-6 sm:p-8"
+              style={{ background: 'var(--card)', borderColor: 'var(--border)' }}
+              aria-busy="true"
+              aria-live="polite"
+            >
+              <div className="mx-auto flex max-w-md flex-col items-center text-center">
+                <div className="flex w-full items-center justify-between gap-3">
+                  <p className="text-left text-[13px] font-medium leading-snug text-[var(--foreground)]">
+                    {stageMessage(progress)}
+                  </p>
+                  <span className="shrink-0 text-lg font-semibold tabular-nums text-[#2F523E]">
+                    {Math.round(progress)}%
+                  </span>
+                </div>
+                <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-[#2F523E]/12">
                   <div
-                    key={row}
-                    className="h-16 animate-pulse rounded-2xl"
-                    style={{ background: 'var(--card)' }}
+                    className="h-full rounded-full bg-[#2F523E] transition-all duration-300 ease-out"
+                    style={{ width: `${progress}%` }}
                   />
-                ))}
+                </div>
               </div>
             </section>
           )}
